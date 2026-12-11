@@ -60,9 +60,9 @@ No training code or training log has been published. The previous version of thi
 |---|---|
 | Data | Triplets of a query, a matching program passage and a non-matching one |
 | Negatives | Three levels: different cluster, same cluster, and closely related programs |
-| Loss | TripletLoss (weight 0.7), an alignment loss toward a larger teacher model (0.2), and a variance loss against collapse (0.1) |
+| Loss | TripletLoss (weight 0.7), an alignment loss toward a teacher model (0.2; earlier descriptions name BGE-base or "a larger teacher model"), and a variance loss against collapse (0.1) |
 
-The fine-tuning triplets are private. Two candidate triplet sets exist, both generated from the program corpus with templated queries, and it is not recorded which one trained edu-v1. They contain 97.7% and 99.6% of the corpus passages. The queries are template-generated, not collected from real students.
+The fine-tuning triplets are private. Two candidate triplet sets exist, both generated from the program corpus with templated queries. They contain 97.7% and 99.6% of the corpus passages. The second (ongil-v1) has 22,394 triplets in total, the number stated when edu-v1 was released, so it is the most likely training set. The queries are template-generated, not collected from real students.
 
 ## Evaluation
 
@@ -100,7 +100,9 @@ Cosine columns are for split 2. The previous card reported a positive similarity
 
 With the production query template, edu-v1 reaches 89.2% and bge-base-en-v1.5 86.8%.
 
-**D. Embedding space.** On all corpus passages, the mean cosine of random pairs is 0.026 for edu-v1 (bge-base-en-v1.5: 0.615), and the first principal component holds 3.9% of the variance (bge-base-en-v1.5: 5.6%). The space has not collapsed.
+A paired bootstrap over the per-query differences (10,000 resamples, seed 0) puts edu-v1 3.0 points behind bge-base-en-v1.5 with plain queries (95% interval −5.8 to −0.3). With the production template the difference is +2.5 (−2.3 to +8.0).
+
+**D. Embedding space.** On all corpus passages, the mean cosine of random pairs is 0.026 for edu-v1 (bge-base-en-v1.5: 0.615), and the first principal component holds 3.9% of the variance (bge-base-en-v1.5: 5.6%). The space has not collapsed. A well-spread space is not by itself evidence of better retrieval: bge-base-en-v1.5 is far less spread and does best on the student-style queries.
 
 ## Limitations
 
@@ -108,6 +110,8 @@ With the production query template, edu-v1 reaches 89.2% and bge-base-en-v1.5 86
 2. The 40 student-interest queries were written and labelled by the repository author, at the level of 14 coarse clusters. They are a sanity check, not a benchmark.
 3. The program corpus has unknown provenance and has not been checked against university pages.
 4. The model is English only and was tuned on UK, Hong Kong and Singapore programs.
+5. Each training triplet has a single positive, and medium or hard negatives can be programs a student would also accept, so some negatives may be false negatives.
+6. No training ablation exists for the three loss terms or for tuning only the top four layers.
 
 ## How to use
 

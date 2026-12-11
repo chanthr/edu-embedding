@@ -21,15 +21,15 @@
   <a href="#evaluation">Evaluation</a>
 </p>
 
-edu-embedding is an embedding model and retrieval pipeline that matches student interests to university programs. It was originally built for an admissions guidance product for IB students. Given a short description such as "biology but with computers", it ranks undergraduate programs at universities in the UK, Hong Kong and Singapore. This repository holds the retrieval code and an evaluation that compares the fine-tuned model with public baselines. The program corpus and the training data are private; you can run the pipeline on your own corpus (see [Data](#data)).
+edu-embedding is an embedding model and retrieval pipeline that matches student interests to university programs. It was originally built for an admissions guidance product for IB students, to search the product's own catalogue of programs. Given a short description such as "biology but with computers", it ranks undergraduate programs at universities in the UK, Hong Kong and Singapore. This repository holds the retrieval code and an evaluation that compares the fine-tuned model with public baselines. The program corpus and the training data are private; you can run the pipeline on your own corpus (see [Data](#data)).
 
 ## Results
 
-1. **Retrieving a program from another part of its own description (B):** edu-v1 is the best model by a wide margin. Recall@10 is 67.0%, against 54.5% for the best public baseline, 48.9% for BM25 and 45.1% for its base model, bge-base-en-v1.5. Read this with care: edu-v1's fine-tuning triplets were built from the same corpus and contain up to 99.6% of these passages. The baselines have never seen them.
-2. **Triplet accuracy (A):** edu-v1 scores 97.2% and 98.1% on two private validation splits, against 96.3% and 94.8% for bge-base-en-v1.5. It separates positives from negatives much more widely (mean margin 0.35 against 0.11). Both splits come from the same generators as the training data, and every validation positive also appears in training.
-3. **Student-style queries (C):** edu-v1 is not better than the public models here. With dense search only, 91.8% of its top-10 programs fit the query, against 94.8% for bge-base-en-v1.5. Over 40 queries, edu-v1 wins 5, loses 11 and ties 24. The 95% intervals overlap. With the production query template, edu-v1 does slightly better than bge-base-en-v1.5 (89.2% against 86.8%), but both are lower than with a plain query.
-4. **The full pipeline (E):** BM25 fusion adds little to dense search (91.5% against 90.8%). The lexical guard keeps the returned programs precise (92.4%) but returns fewer of them: 7.5 on average. 14 of 40 queries got fewer than 10 programs and 9 got only one or two. The per-university cap, MMR and the cross-encoder do not change cluster precision.
-5. **Embedding space (D):** edu-v1 spreads passages well. The mean cosine of random passage pairs is 0.026, against 0.615 for bge-base-en-v1.5. The saved production embeddings have collapsed: 99.8% of their variance lies on one axis.
+1. **Retrieving a program from another part of its own description (B):** edu-v1 is the best model by a wide margin. Recall@10 is 67.0%, against 54.5% for the best public baseline, 48.9% for BM25 and 45.1% for its base model, bge-base-en-v1.5. Read this with care: edu-v1's fine-tuning triplets were built from the same corpus and contain up to 99.6% of these passages. The baselines have never seen them. For a product that only ever searches this catalogue, this is the setting that matters most; it does not show how the model handles programs or universities added later.
+2. **Triplet accuracy (A):** edu-v1 scores 97.2% and 98.1% on two private validation splits, against 96.3% and 94.8% for bge-base-en-v1.5. It separates positives from negatives much more widely (mean gap between cos(a,p) and cos(a,n) of 0.35 against 0.11). Both splits come from the same generators as the training data, and every validation positive also appears in training.
+3. **Student-style queries (C):** edu-v1 is not better than the public models here. With dense search only, 91.8% of its top-10 programs fit the query, against 94.8% for bge-base-en-v1.5. Over 40 queries, edu-v1 wins 5, loses 11 and ties 24. A paired bootstrap over the per-query differences (10,000 resamples, seed 0, computed from the per-query results of the published run) puts edu-v1 3.0 points behind bge-base-en-v1.5 with plain queries (95% interval −5.8 to −0.3). With the production template the difference is +2.5 (−2.3 to +8.0), and in the full recommender −1.3 (−7.8 to +3.5). With the production query template, edu-v1 does slightly better than bge-base-en-v1.5 (89.2% against 86.8%), but both are lower than with a plain query.
+4. **The full pipeline (E):** BM25 fusion adds little to dense search (91.5% against 90.8%). The lexical guard keeps the returned programs precise (92.4%) but returns fewer of them: 7.5 on average. 14 of 40 queries got fewer than 10 programs and 9 got only one or two. The per-university cap, MMR and the cross-encoder do not change cluster precision; the cap and MMR raise the number of distinct universities in a list from 4.9 to 5.3, and P@10 cannot show the cross-encoder's effect on ordering.
+5. **Embedding space (D):** edu-v1 spreads passages well. The mean cosine of random passage pairs is 0.026, against 0.615 for bge-base-en-v1.5. The saved production embeddings have collapsed: 99.8% of their variance lies on one axis. A well-spread space is not by itself evidence of better retrieval: bge-base-en-v1.5 is far less spread and does best in part C.
 
 Setup: Apple MPS, seed 0, pinned model revisions, and the private corpus and triplet files. `results/summary.json` identifies the corpus by its SHA-256. Full tables, including R@1, per-section results and the overlap with training data, are in [`results/tables.md`](results/tables.md). Each evaluation run also redraws [`results/chart.png`](results/chart.png), a combined chart of parts B and C.
 
@@ -100,6 +100,14 @@ Share of validation triplets where cos(anchor, positive) is higher than cos(anch
 | all-MiniLM-L6-v2 | 93.3 | 89.5 to 96.5 | 89.2 | 71.5 | 7.7 |
 | edu-v1 | 91.8 | 87.8 to 95.2 | 89.2 | 69.8 | 7.5 |
 
+Paired comparison of edu-v1 with bge-base-en-v1.5 on the same 40 queries (difference in P@10 points, paired bootstrap, 10,000 resamples, seed 0):
+
+| Setting | edu-v1 % | bge-base-en-v1.5 % | Difference | 95% interval |
+|---|---:|---:|---:|---|
+| Plain query | 91.8 | 94.8 | −3.0 | −5.8 to −0.3 |
+| Production template | 89.2 | 86.8 | +2.5 | −2.3 to +8.0 |
+| Full recommender | 69.8 | 71.0 | −1.3 | −7.8 to +3.5 |
+
 </details>
 
 ### E. Recommender ablation
@@ -149,7 +157,7 @@ Computed on all corpus passages. A mean cosine near 0 and a small first-componen
 
 </details>
 
-What this means in practice: edu-v1 learned the corpus well, and its space is healthy. On short student-style queries it adds little over its base model. The keyword filters, not the embedding model, are the main thing that limits the full pipeline today.
+What this means in practice: edu-v1 learned the corpus well, and its space is healthy, which serves a product that searches this one catalogue. On short student-style queries it is slightly behind its base model with plain queries and level with it in the production setting. The keyword filters, not the embedding model, are the main thing that limits the full pipeline today.
 
 ## Quick start
 
@@ -217,9 +225,9 @@ The index is built at runtime. For a corpus of a few thousand passages, a brute-
 |---|---|---|---|
 | [ongilLabs/edu-v1](https://huggingface.co/ongilLabs/edu-v1) | BAAI/bge-base-en-v1.5. Embeddings and layers 0 to 7 are bit-identical to it; layers 8 to 11 differ by 1.1 to 1.6% | 110M parameters, 768 dimensions | Public on Hugging Face, with a [model card](https://huggingface.co/ongilLabs/edu-v1) |
 
-No training code exists. The edu-v1 card describes a triplet loss with an alignment term and a variance term, trained on private triplets built from the program corpus. That description comes from the author and has not been verified.
+No training code exists. The edu-v1 card describes a triplet loss with an alignment term and a variance term, trained on private triplets built from the program corpus. That description comes from the author and has not been verified. Private split 2 (ongil-v1) contains 22,394 triplets in total (20,087 training, 2,307 validation), the number stated when edu-v1 was released, so it is the most likely training set.
 
-A rewritten model card for edu-v1 is in [`hf/MODEL_CARD.md`](hf/MODEL_CARD.md). It has not been uploaded.
+The model card for edu-v1 is also kept in [`hf/MODEL_CARD.md`](hf/MODEL_CARD.md); it is the card published on Hugging Face.
 
 ## Data
 
@@ -284,11 +292,14 @@ Three changes were needed so that the fixes did not break the results. First, co
 
 ## Limitations
 
-1. edu-v1's fine-tuning triplets were built from the same corpus. The two private triplet sets contain 97.7% and 99.6% of the corpus passages, and it is not recorded which one trained edu-v1. Parts B and C therefore test edu-v1 on text it has very likely seen. The baselines have not seen it.
+1. edu-v1's fine-tuning triplets were built from the same corpus. The two private triplet sets contain 97.7% and 99.6% of the corpus passages, and split 2, the most likely training set, contains 99.6%. Parts B and C therefore test edu-v1 on text it has very likely seen. The baselines have not seen it.
 2. Part C has 40 queries. The author wrote and labelled them. Labels are at the level of the 14 coarse clusters, and some clusters are broad: physics sits in life-sciences. Treat the numbers as a sanity check, not as a benchmark.
 3. Program cluster labels come from a keyword rule on program names. A program counts as acceptable if any of its matched clusters is acceptable.
 4. The lexical guard works on literal words. In keyword mode it needs two query words in the passage, so short two-topic queries such as "film and photography" can return very few programs. Part E measures its effect.
 5. The corpus covers a limited set of universities in the UK, Hong Kong and Singapore and is English only. Its accuracy is unverified. Recommendations are not advice and should not be used for admissions decisions.
+6. Each training triplet has a single positive. Medium negatives (same field, another university) and hard negatives (another program at the same university) can be programs that a student would also accept, so some negatives may be false negatives.
+7. Every training anchor carries the cluster and section of its positive passage as tags, so the model may rely on these cues rather than on the student's phrasing.
+8. No training ablation exists for the three loss terms or for tuning only the top four layers, and no evaluation holds out programs or universities.
 
 ## Repository layout
 
